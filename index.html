@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Handwriting AI – Digitize & Style Your Handwriting</title>
+  <meta name="description" content="Write naturally on a digital canvas, recognize your handwriting with AI, and convert it into stunning handwriting font styles. Export as PNG or PDF instantly." />
+
+  <!-- Google Fonts: UI + Handwriting Styles -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Caveat:wght@400;700&family=Dancing+Script:wght@400;700&family=Homemade+Apple&family=Pacifico&family=Satisfy&family=Kalam:wght@300;400;700&family=Patrick+Hand&family=Indie+Flower&display=swap" rel="stylesheet" />
+
+  <!-- jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Tesseract.js -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="logo-group">
+        <div class="logo-icon" aria-hidden="true">✍️</div>
+        <div>
+          <h1 class="logo-title">Handwriting <span class="accent">AI</span></h1>
+          <p class="logo-sub">Draw · Recognize · Style · Export</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="status-pill" id="ocrStatus">
+          <span class="status-dot"></span>
+          <span id="ocrStatusText">Ready</span>
+        </div>
+        <button class="btn-icon" id="themeToggle" title="Toggle theme" aria-label="Toggle dark/light theme">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══ MAIN LAYOUT ═══ -->
+  <main class="app-main">
+
+    <!-- LEFT: Drawing Canvas -->
+    <section class="panel canvas-panel" aria-label="Drawing Canvas">
+      <div class="panel-header">
+        <h2 class="panel-title">🖊️ Draw Here</h2>
+        <div class="toolbar" role="toolbar" aria-label="Drawing tools">
+          <!-- Pen Size -->
+          <div class="tool-group" title="Pen size">
+            <label for="penSize" class="sr-only">Pen size</label>
+            <input type="range" id="penSize" min="1" max="30" value="4" class="slider" aria-label="Pen size" />
+            <span id="penSizeVal" class="slider-val">4</span>
+          </div>
+
+          <!-- Pen Color -->
+          <div class="tool-group" title="Pen color">
+            <label for="penColor" class="sr-only">Pen color</label>
+            <input type="color" id="penColor" value="#e2e8f0" class="color-pick" aria-label="Pen color" />
+          </div>
+
+          <!-- Tools -->
+          <button id="btnPen" class="tool-btn active" title="Pen" aria-pressed="true">🖊️</button>
+          <button id="btnEraser" class="tool-btn" title="Eraser" aria-pressed="false">🧹</button>
+          <button id="btnUndo" class="tool-btn" title="Undo" aria-label="Undo last stroke">↩</button>
+          <button id="btnClear" class="tool-btn danger" title="Clear canvas" aria-label="Clear canvas">🗑️</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <canvas id="drawingCanvas" aria-label="Drawing canvas. Draw or write with your mouse or touch."></canvas>
+        <div class="canvas-hint" id="canvasHint">
+          <span class="hint-icon">✍️</span>
+          <span>Start drawing or writing here…</span>
+        </div>
+      </div>
+
+      <!-- Confidence Bar -->
+      <div class="confidence-bar-wrap">
+        <label class="conf-label">OCR Confidence</label>
+        <div class="conf-track">
+          <div class="conf-fill" id="confFill" style="width:0%"></div>
+        </div>
+        <span class="conf-pct" id="confPct">–</span>
+      </div>
+    </section>
+
+    <!-- RIGHT: Recognized Text + Style Picker -->
+    <section class="panel output-panel" aria-label="Text Output & Style Selection">
+      <div class="panel-header">
+        <h2 class="panel-title">🤖 Recognized Text</h2>
+        <div class="toolbar">
+          <button id="btnCopyText" class="tool-btn" title="Copy text to clipboard" aria-label="Copy text">📋</button>
+          <button id="btnEditText" class="tool-btn" title="Edit text manually" aria-label="Edit recognized text">✏️</button>
+        </div>
+      </div>
+
+      <!-- Recognized raw text (editable) -->
+      <div class="recognized-box">
+        <div
+          id="recognizedText"
+          class="recognized-text"
+          contenteditable="true"
+          spellcheck="false"
+          aria-label="Recognized text – editable"
+          role="textbox"
+          aria-multiline="true"
+          data-placeholder="Recognized text will appear here after you draw..."
+        ></div>
+      </div>
+
+      <!-- Style Gallery -->
+      <div class="style-section">
+        <h3 class="section-label">🎨 Choose Your Style</h3>
+        <div class="font-grid" id="fontGrid" role="list" aria-label="Handwriting font styles"></div>
+      </div>
+
+      <!-- Styled Preview -->
+      <div class="preview-section">
+        <h3 class="section-label">👁️ Live Preview</h3>
+        <div class="preview-canvas-wrap" id="previewWrap">
+          <div id="styledPreview" class="styled-preview" aria-live="polite" aria-label="Styled text preview">
+            Your styled text will appear here…
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ═══ EXPORT FOOTER ═══ -->
+  <footer class="export-footer">
+    <div class="export-inner">
+      <span class="export-label">Export Preview as:</span>
+      <button id="btnExportPng" class="btn-export" aria-label="Download preview as PNG">
+        📥 PNG Image
+      </button>
+      <button id="btnExportPdf" class="btn-export" aria-label="Download preview as PDF">
+        📄 PDF Document
+      </button>
+      <div class="toast" id="toast" role="alert" aria-live="assertive"></div>
+    </div>
+  </footer>
+
+  <script src="fonts.js"></script>
+  <script src="ocr.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
